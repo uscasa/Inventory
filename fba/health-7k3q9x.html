@@ -35,6 +35,7 @@ th.l,td.l{text-align:left}td.act{white-space:normal;min-width:220px;text-align:l
 .badge{display:inline-block;padding:1px 8px;border-radius:999px;border:1px solid currentColor;font-size:12px}
 .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;font-size:13px}
 select,input{font:inherit;padding:6px 8px;border:1px solid #cfd6e4;border-radius:6px;background:#fff}
+button.btn{font:inherit;font-size:13px;padding:6px 12px;border:1px solid #2d4fbd;background:#2d4fbd;color:#fff;border-radius:6px;cursor:pointer}button.btn:hover{background:#3a63e8}
 details summary{cursor:pointer;color:#667085;font-size:13px}
 details p{font-size:13px;color:#667085;margin-top:8px}
 footer{color:#8b93a7;font-size:12px;text-align:center;padding:10px 20px 30px}
@@ -68,6 +69,9 @@ footer{color:#8b93a7;font-size:12px;text-align:center;padding:10px 20px 30px}
 <select id="fb"><option value="">All brands</option><option value="Luxe">HomeBurg Luxe</option><option value="Core">HomeBurg Core</option><option value="NM">NatureMark</option><option value="GM">GreenMark</option></select>
 <select id="fs"><option value="">Needs action</option><option value="all">All statuses</option></select>
 <input id="fq" placeholder="Search SKU" size="16">
+<span style="flex:1"></span>
+<button id="dl1" class="btn">Download this view (CSV)</button>
+<button id="dl2" class="btn">Download all SKUs (CSV)</button>
 </div>
 <div class="tw"><table id="stab"><thead><tr>
 <th class="l" data-k="sku">SKU</th><th class="l" data-k="status">Status</th><th class="l">What to do</th>
@@ -101,10 +105,10 @@ PL.forEach(p=>{const r=el('div','r');const t=el('div','t');const b1=el('div','b1
 const PT=document.querySelector('#ptab tbody');
 PL.forEach(p=>{const tr=el('tr');const d=p.pd>0?p.units/p.pd:null;[[p.parent,'l'],[f(p.units)],[(Math.round(p.pd*10)/10).toString()],[f(d),d!=null&&d<40?'bad':(d>90?'warn':'')],[f(p.send)],[f(p.aged),p.aged>0?'bad':''],['$'+f(p.stor)]].forEach(([v,c])=>tr.append(el('td',c||'',v)));PT.append(tr)});
 const fs=document.getElementById('fs');ORDER.slice(0,8).forEach(s=>fs.append(new Option(s,s)));
-let sortK=null,sortD=1;
+let sortK=null,sortD=1,VIEW=[];
 function draw(){const b=document.getElementById('fb').value,s=fs.value,q=document.getElementById('fq').value.trim().toUpperCase();
-let R=D.filter(r=>(!b||r.brand===b)&&(s==='all'||(s?r.status===s:ACT.has(r.status)))&&(!q||r.sku.toUpperCase().includes(q)));
-R.sort(sortK?(a,c)=>{const x=a[sortK],y=c[sortK];return (x==null)-(y==null)||(x>y?1:x<y?-1:0)*sortD}:(a,c)=>ORDER.indexOf(a.status)-ORDER.indexOf(c.status)||(a.days_cover??1e9)-(c.days_cover??1e9));
+let R=VIEW=D.filter(r=>(!b||r.brand===b)&&(s==='all'||(s?r.status===s:ACT.has(r.status)))&&(!q||r.sku.toUpperCase().includes(q)));
+R=VIEW=R.sort(sortK?(a,c)=>{const x=a[sortK],y=c[sortK];return (x==null)-(y==null)||(x>y?1:x<y?-1:0)*sortD}:(a,c)=>ORDER.indexOf(a.status)-ORDER.indexOf(c.status)||(a.days_cover??1e9)-(c.days_cover??1e9));
 const tb=document.querySelector('#stab tbody');tb.replaceChildren();
 if(!R.length){const tr=el('tr');const td=el('td','l','No SKUs match these filters.');td.colSpan=11;tr.append(td);tb.append(tr);return}
 R.forEach(r=>{const tr=el('tr');tr.append(el('td','l',r.sku));const st=el('td','l');st.append(el('span','badge '+(CLS[r.status]||'mut'),r.status));tr.append(st,el('td','act',r.action));
@@ -112,4 +116,11 @@ R.forEach(r=>{const tr=el('tr');tr.append(el('td','l',r.sku));const st=el('td','
 ['fb','fs'].forEach(i=>document.getElementById(i).addEventListener('change',draw));document.getElementById('fq').addEventListener('input',draw);
 document.querySelectorAll('#stab th[data-k]').forEach(th=>th.addEventListener('click',()=>{const k=th.dataset.k;if(sortK===k)sortD=-sortD;else{sortK=k;sortD=1}draw()}));
 draw();
+const COLS=[['sku','SKU'],['parent','Parent'],['status','Status'],['action','What to do'],['days_cover','Days cover'],['per_day','Sold per day'],['sold_30d','Sold last 30 days'],['sold_90d','Sold last 90 days'],['available','Available'],['inbound','Inbound'],['send_units','To send (units)'],['age_0_90','Age 0-90 days'],['age_91_180','Age 91-180 days'],['age_181_plus','Age 181+ days'],['will_age_90d','Aging in 90 days'],['amazon_min','Amazon min level'],['amazon_status','Amazon status'],['storage_month_2027','Storage per month 2027 $'],['aged_extra_month','Aged premium per month $']];
+function csv(rows,name){const NL=String.fromCharCode(13,10);const q=v=>{v=v==null?'':String(v);return (v.includes('"')||v.includes(',')||v.includes(String.fromCharCode(10)))?'"'+v.split('"').join('""')+'"':v};
+const t=[COLS.map(c=>c[1]).join(',')].concat(rows.map(r=>COLS.map(c=>q(r[c[0]])).join(','))).join(NL);
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([String.fromCharCode(65279)+t],{type:'text/csv'}));a.download=name;document.body.append(a);a.click();a.remove()}
+const SN='2026-12-22';
+document.getElementById('dl1').addEventListener('click',()=>csv(VIEW,'FBA_Inventory_Health_'+SN+'_view.csv'));
+document.getElementById('dl2').addEventListener('click',()=>csv(D,'FBA_Inventory_Health_'+SN+'_all.csv'));
 </script></body></html>
